@@ -164,6 +164,10 @@ edit-gate: fmt-check
     @tools/scripts/check-hermetic.sh
     @tools/scripts/check-just-docs.sh
 
+[doc("check every relative link and #anchor in PROJECT_DOCS, docs and top-level *.md, and that each diced tree's documents are linked from their parent and reachable.")]
+check-links:
+	@.opencode/plugins/devpro/tools/devpro.sh check-links *.md PROJECT_DOCS
+
 # this project is developed in tandem with devpro
 DEVPRO_DIR := "../devpro"
 [doc("NEEDS the depro clone (DEVPRO_DIR): install its agent set into this repository for both harnesses, claude and opencode")]
@@ -252,23 +256,6 @@ test-integration-init: build
 regenerate-fixtures: build
     @mkdir -p "{{REGENERATE_FIXTURES_OUT_DIR}}"
     @BIN_DIR="{{BIN_DIR}}" REGENERATE_OUT_DIR="{{REGENERATE_FIXTURES_OUT_DIR}}" INIT_SKELETON_DIR="{{INIT_SKELETON_DIR}}" tools/scripts/regenerate-fixtures.sh 2>&1 | tee "{{REGENERATE_FIXTURES_OUT_DIR}}/log.txt"
-
-[doc("split a markdown monolith by heading level into linked leaves under out (optional link map TSV), then check the leaves reassemble it and every relative link resolves")]
-dice-doc monolith out map="":
-    @just docdicer dice-doc "{{monolith}}" "{{out}}" "{{map}}"
-
-[doc("dice the documents listed in a manifest TSV, read from src-dir, into linked volumes, with intermediates in work-dir, then verify all trees (see tools/docdicer/README.md)")]
-dice-docs manifest src work:
-    @just docdicer dice-docs "{{manifest}}" "{{src}}" "{{work}}"
-
-[doc("write a diced tree (the directory holding its entry-point.md) back out as one markdown document at monolith, which must not exist, then check it dices back to the same tree")]
-undice tree monolith:
-    @just docdicer undice "{{tree}}" "{{monolith}}"
-
-[doc("check every relative link and #anchor in PROJECT_DOCS, docs and top-level *.md, and that each diced tree's documents are linked from their parent and reachable (tools/docdicer, cloned when absent)")]
-check-links:
-    @just docdicer check-links PROJECT_DOCS docs *.md
-    @just docdicer check-tree PROJECT_DOCS
 
 [doc("hermetic: stage the compatibility op script test-data/fixtures/compat/ops.yaml through ./bin/kbase over a scratch copy of the results fixture, then re-issue it and check nothing changed")]
 test-integration-opscript-results: build
@@ -415,4 +402,4 @@ update-dependencies:
     go get -u ./...
     go mod tidy
 
-import? '.opencode/plugins/devpro/skills/docdicer/tools/runner-snippets/docdicer.just'
+import? '.opencode/plugins/devpro/tools/runner-snippets/devpro.just'
