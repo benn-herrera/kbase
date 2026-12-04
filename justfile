@@ -168,7 +168,7 @@ INSTALLED_DEVPRO := ".opencode/plugins/devpro/tools/devpro.sh"
 
 [doc("check every relative link and #anchor in PROJECT_DOCS, docs and top-level *.md, and that each diced tree's documents are linked from their parent and reachable.")]
 check-links:
-	@"{{INSTALLED_DEVPRO}}" check-links *.md PROJECT_DOCS
+	@"{{INSTALLED_DEVPRO}}" check-links *.md PROJECT_DOCS docs
 
 # this project is developed in tandem with devpro
 DEVPRO_DIR := "../devpro"
