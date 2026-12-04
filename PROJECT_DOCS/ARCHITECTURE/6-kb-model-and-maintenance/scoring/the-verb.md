@@ -3,7 +3,7 @@
 **Pattern:** Command orchestration; detached background job.
 
 `runScore` calls `scoreRun`, the body. `cmd/score.go` keeps the role, the `Ask`, the locks and the
-resume call, in this order; none writes under `kb-root/`:
+resume call, in this order. Nothing before `score.Invoke` writes under `kb-root/`, and within it only its landings do ([Writing the results](writing-the-results.md)):
 
 1. `scoreUsage`'s checks of the scope arguments together and of `--edge`'s form, then the
    `--ask-concurrency` check.
@@ -22,8 +22,7 @@ resume call, in this order; none writes under `kb-root/`:
 The result is assembled in this order: `roles` where the report's `Asked` says the loop was
 handed the `Launch`, then `run`, `ledger`, `counts`, a dry run's `ask` and `skip`, and `scored`;
 `resume` (`scoreResume`) where an item failed or was not reached, ahead of the final record; and last
-the report's `failures` on `failed`, or its `cancelled` on `cancelled`. The batch that writes the
-results rebuilds the derived views, so no rebuild precedes or follows the loop. `persistScoreResult` writes the
+the report's `failures` on `failed`, or its `cancelled` on `cancelled`. Each landing's batch rebuilds the derived views, and nothing else in the run does: on `--resume`, the landings of the stopped invocation's results and of the values the re-price moves ([The re-price](the-re-price.md)), before the loop, and the loop's own landing, after it. `persistScoreResult` writes the
 stored result beside the ledger (`score.WriteStoredResult`) before the locks are released, so `wait` reads
 the result the verb emitted. The records and `resume`'s reach: SPEC §8 Outcomes and The closing record.
 
