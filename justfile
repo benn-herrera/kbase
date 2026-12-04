@@ -174,6 +174,11 @@ DEVPRO_DIR := "../devpro"
 agents:
   PYTHONPATH="{{DEVPRO_DIR}}" python3 -m devpro install .
 
+[doc("bumps devpro __version__ string in __init__.py - M)ajor, m)inor, or p)atch")]
+bump-version dot:
+  @PROJECT_ROOT="{{justfile_dir()}}" ./tools/scripts/bump-version.sh "{{dot}}"
+
+
 # The tap clone's one source: its origin URL, which the clone and the remote
 # set-up both take, and the location its .gitignore entry names.
 HOSTED_TAP_DIR := "homebrew-tap"
