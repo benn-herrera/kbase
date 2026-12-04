@@ -2,11 +2,14 @@ package write
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
 
 	"kbase/internal/filelock"
 	"kbase/internal/kb"
+	"kbase/internal/kbwrite"
+	"kbase/internal/log"
 	"kbase/internal/result"
 )
 
@@ -25,6 +28,21 @@ func LockKB(kbRoot string) (release func(), err error) {
 		return nil, err
 	}
 	return l.Release, nil
+}
+
+// ClearTemps removes the kb-temp a killed writer left under kbRoot, failing
+// where it cannot; done removes the one the holder's own writes made, logging a
+// removal it cannot make to lg, since the next writer's ClearTemps makes it.
+// The caller holds the KB write lock, and calls done before it lets it go.
+func ClearTemps(kbRoot string, lg log.Logger) (done func(), err error) {
+	if err := kbwrite.RemoveTemps(kbRoot); err != nil {
+		return nil, fmt.Errorf("the kb-temp a killed writer left could not be removed: %w", err)
+	}
+	return func() {
+		if err := kbwrite.RemoveTemps(kbRoot); err != nil {
+			lg.Warn("kb-temp outlived the write; the next writer removes it", "kb-root", kbRoot, "error", err)
+		}
+	}, nil
 }
 
 // HeldLockItem is the item a writer answers with where err is LockKB's

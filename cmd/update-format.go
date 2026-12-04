@@ -20,7 +20,6 @@ import (
 	"kbase/internal/kb"
 	"kbase/internal/kbdocs"
 	"kbase/internal/kbload"
-	"kbase/internal/kbwrite"
 	"kbase/internal/log"
 	"kbase/internal/mcp"
 	toolresult "kbase/internal/result"
@@ -88,15 +87,14 @@ func holdKB(root, remedy string, lg log.Logger) (release func(), outcome string,
 		release()
 		return nil, toolresult.Refused, running, err
 	}
-	if err := kbwrite.RemoveTemps(root); err != nil {
+	done, err := write.ClearTemps(root, lg)
+	if err != nil {
 		release()
 		return nil, "", nil, err
 	}
 	unlock := release
 	return func() {
-		if err := kbwrite.RemoveTemps(root); err != nil {
-			lg.Warn("kb-temp outlived the write; the next writer removes it", "kb-root", root, "error", err)
-		}
+		done()
 		unlock()
 	}, "", nil, nil
 }

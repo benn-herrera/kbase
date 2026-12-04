@@ -12,7 +12,6 @@ import (
 
 	"kbase/internal/argmark"
 	"kbase/internal/kb"
-	"kbase/internal/kbwrite"
 	"kbase/internal/log"
 	"kbase/internal/query"
 	"kbase/internal/result"
@@ -371,16 +370,15 @@ func landValues(open func(kbRoot string) (*kb.Source, error), root string, value
 	if len(batch) == 0 {
 		return errs
 	}
-	if err := kbwrite.RemoveTemps(root); err != nil {
+	done, err := write.ClearTemps(root, lg)
+	if err != nil {
 		for _, i := range batch {
 			errs[i] = err
 		}
 		return errs
 	}
 	landBatch(root, values, batch, errs, lg)
-	if err := kbwrite.RemoveTemps(root); err != nil {
-		lg.Warn("kb-temp outlived the landing; the next writer removes it", "kb-root", root, "error", err)
-	}
+	done()
 	return errs
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -679,6 +680,48 @@ func TestLandValuesThatIssueNoBatchLeaveTheTemps(t *testing.T) {
 	}
 }
 
+// TestLandValuesFailsEachValueWhereAKilledWritersTempsStand: a landing that
+// cannot remove the kb-temp a killed writer left fails every batched value and
+// issues no batch, though kb-temp/ itself would take the batch's temporaries.
+func TestLandValuesFailsEachValueWhereAKilledWritersTempsStand(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores the mode that keeps the temps from removal")
+	}
+	root := invokeKB(t)
+	locked := filepath.Join(root, kb.TempDir, "killed")
+	if err := os.MkdirAll(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(locked, "half.tmp"), []byte("half a write"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	before := recordBytes(t, root)
+	values := invokeValues()
+	for i := range values {
+		values[i].Judged = judgedNow(t, root, values[i].Item)
+	}
+	errs := landValues(openOnDisk, root, values, log.Discard())
+	if len(errs) != len(values) {
+		t.Fatalf("errors %v, want one per value", errs)
+	}
+	for i, err := range errs {
+		if !errors.Is(err, fs.ErrPermission) {
+			t.Errorf("value %d: error %v, want it failed on the temps it could not remove", i, err)
+		}
+	}
+	if !slices.Equal(recordBytes(t, root), before) {
+		t.Error("a landing that could not clear the temps wrote the records")
+	}
+}
+
 // unloadableKB is invokeKB with an edge naming a node no record carries, a load
 // error, and the bytes of its two record files as they stand when called.
 func unloadableKB(t *testing.T) (string, func() []string) {
@@ -693,17 +736,22 @@ func unloadableKB(t *testing.T) (string, func() []string) {
 	if err := os.WriteFile(src.KBPath(kb.GraphEdgesFile), kb.EncodeEdges(g), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return root, func() []string {
-		var out []string
-		for _, rel := range []string{kb.GraphNodesFile, kb.GraphEdgesFile} {
-			b, err := os.ReadFile(src.KBPath(rel))
-			if err != nil {
-				t.Fatal(err)
-			}
-			out = append(out, string(b))
+	return root, func() []string { return recordBytes(t, root) }
+}
+
+// recordBytes is the bytes of the KB at root's two record files.
+func recordBytes(t *testing.T, root string) []string {
+	t.Helper()
+	src := kb.OnDisk(root)
+	var out []string
+	for _, rel := range []string{kb.GraphNodesFile, kb.GraphEdgesFile} {
+		b, err := os.ReadFile(src.KBPath(rel))
+		if err != nil {
+			t.Fatal(err)
 		}
-		return out
+		out = append(out, string(b))
 	}
+	return out
 }
 
 // invokeValues is a value for two of invokeKB's claims and one of its edges.
