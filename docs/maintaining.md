@@ -127,6 +127,8 @@ it would skip; it asks nothing, resolves no role and writes no KB. A run writes 
 values land. Each landing is one write batch, which rebuilds the derived files. A run that lands
 nothing leaves the KB as it found it, a stale summary page included, which `kbase verify` reports. A
 KB in an older format is refused, dry run or not (`check: index`, remedy `kbase update-format`).
+A run that is not a dry run is also refused, before it takes its locks, where `kb-root/CLAUDE.md`
+exists and is not the one line `@AGENTS.md` (`check: agents-redirect`).
 
 `--scoring-model` names the model for one run: a `<provider>/<model>` reference, which supplies the
 role where `models.scoring` names none and overrides it where it does. Every ask is one chat call
