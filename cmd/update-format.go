@@ -73,31 +73,20 @@ func worktreeRefusal(dir, detail string) toolresult.Item {
 // refusing while a run — a build or a scoring run — holds the operation lock:
 // at once, and again once the lock is taken, for a run that started during the
 // wait. Where release is nil, outcome and items are the verb's answer.
-func holdKB(root, remedy string, lg log.Logger) (release func(), outcome string, items []toolresult.Item, err error) {
-	return holdWriting(root, remedy, true, lg)
-}
-
-// holdWriting is holdKB for a verb that writes the KB at root. probe is
-// whether to refuse while a run holds the operation lock: a scoring run's own
-// landing and refresh clear it, the run that holds that lock being the writer.
 // Once the KB is held, the kb-temp a killed writer left is removed, and release
 // removes the one the verb's writes made before it lets the lock go; a removal
 // release cannot make is logged to lg, and the next writer's start makes it.
-func holdWriting(root, remedy string, probe bool, lg log.Logger) (release func(), outcome string, items []toolresult.Item, err error) {
-	if probe {
-		if running, err := build.RunningOperation(root); err != nil || running != nil {
-			return nil, toolresult.Refused, running, err
-		}
+func holdKB(root, remedy string, lg log.Logger) (release func(), outcome string, items []toolresult.Item, err error) {
+	if running, err := build.RunningOperation(root); err != nil || running != nil {
+		return nil, toolresult.Refused, running, err
 	}
 	release, outcome, items, err = holdWrite(root, remedy)
 	if release == nil || err != nil {
 		return release, outcome, items, err
 	}
-	if probe {
-		if running, err := build.RunningOperation(root); err != nil || running != nil {
-			release()
-			return nil, toolresult.Refused, running, err
-		}
+	if running, err := build.RunningOperation(root); err != nil || running != nil {
+		release()
+		return nil, toolresult.Refused, running, err
 	}
 	if err := kbwrite.RemoveTemps(root); err != nil {
 		release()

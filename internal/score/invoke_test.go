@@ -86,7 +86,7 @@ var (
 )
 
 // invocation is one invocation over the KB at root with its records under
-// state, as a caller hands it over: the KB refreshed and opened, a run id
+// state, as a caller hands it over: the KB opened, a run id
 // RunID minted, and the scoring model answering through ask, one item at a time.
 func invocation(t *testing.T, root, state, pass string, dryRun bool, ask Ask) Invocation {
 	t.Helper()
@@ -545,12 +545,11 @@ func TestInvokeResumeRepriceFailsAnItemWhoseTextChanged(t *testing.T) {
 	}
 }
 
-// TestLandValuesFailsARefusedEntryAndLandsTheRest: a write batch the KB refuses
-// for one entry, naming it, fails that entry's item and lands every other
-// value, and the rigor values and the bearing land in one mixed batch of the
-// edit ops, each with the mark false and the judged hash of what it was set
-// against.
-func TestLandValuesFailsARefusedEntryAndLandsTheRest(t *testing.T) {
+// TestLandValuesFailsAGoneItemAndLandsTheRest: a value whose item no record
+// carries fails before the batch, and every other value lands: the rigor
+// values and the bearing in one mixed batch of the edit ops, each with the mark
+// false and the judged hash of what it was set against.
+func TestLandValuesFailsAGoneItemAndLandsTheRest(t *testing.T) {
 	supports := query.ScoringEdge{Source: "clm-aaaaaa", Target: "clm-bbbbbb", Relation: kb.RelationSupports}
 	root := invokeKB(t)
 	values := []Landing{
@@ -656,6 +655,27 @@ func TestLandValuesClearsAKilledWritersTemps(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, kb.TempDir)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("%s stands after the landing: %v", kb.TempDir, err)
+	}
+}
+
+// TestLandValuesThatIssueNoBatchLeaveTheTemps: a landing whose every value
+// fails before the batch touches nothing under kb-root/, the temps a killed
+// writer left there included.
+func TestLandValuesThatIssueNoBatchLeaveTheTemps(t *testing.T) {
+	root := invokeKB(t)
+	left := filepath.Join(root, kb.TempDir, "killed.tmp")
+	if err := os.MkdirAll(filepath.Dir(left), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(left, []byte("half a write"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gone := []Landing{{Item: node(kb.NodeKindClaim, "clm-ffffff"), Value: kb.Bearing{Value: 0.5}}}
+	if errs := landValues(openOnDisk, root, gone, log.Discard()); len(errs) != 1 || !errors.Is(errs[0], errItemGone) {
+		t.Fatalf("errors %v, want the one value failed with %v", errs, errItemGone)
+	}
+	if _, err := os.Stat(left); err != nil {
+		t.Errorf("the killed writer's temp is gone after a landing that issued no batch: %v", err)
 	}
 }
 

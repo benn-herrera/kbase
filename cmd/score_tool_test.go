@@ -17,12 +17,10 @@ import (
 	"kbase/internal/argmark"
 	"kbase/internal/buildstore"
 	"kbase/internal/config"
-	"kbase/internal/kb"
 	"kbase/internal/log"
 	"kbase/internal/mcp"
 	toolresult "kbase/internal/result"
 	"kbase/internal/score"
-	"kbase/internal/write"
 )
 
 // scoreToolProvider starts the inference endpoint a tool call's scoring run
@@ -385,46 +383,6 @@ func TestMCPScoreTakesTheEdgeAsAMapping(t *testing.T) {
 				t.Errorf("score with edge %v: isError %v, %v; want refused at edge, %q", c.edge, isError, doc, c.detail)
 			}
 		})
-	}
-}
-
-// TestMCPScoreReportsARunStillStarting: a score run that has not opened its
-// ledger 5 s after the call — its start refresh waiting on the KB write lock
-// another writer holds — is reported done, state starting, with its state-dir,
-// pid and the wait command, for status to follow.
-func TestMCPScoreReportsARunStillStarting(t *testing.T) {
-	base, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	repo, err := filepath.EvalSymlinks(scoreRepo(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	gitRepo(t, repo)
-	state := filepath.Join(base, "state")
-	scoreToolProvider(t, base, "value")
-	srv := scoreToolServer(t, repo, base)
-	release, err := write.LockKB(filepath.Join(repo, kb.KBDir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer release()
-	t.Cleanup(func() { callTool(t, srv, "cancel", map[string]any{"state-dir": state}) })
-
-	start, isError := startTool(t, srv, "score", map[string]any{"state-dir": state})
-	pid, _ := start["pid"].(float64)
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantWait := buildstore.ShellJoin([]string{exe, "wait", "--state-dir", state, "--pid", strconv.Itoa(int(pid))})
-	if isError || start["outcome"] != toolresult.Done || start["kb-root"] != filepath.Join(repo, "kb-root") || start["state"] != "starting" ||
-		start["state-dir"] != state || pid <= 0 || start["wait"] != wantWait {
-		t.Fatalf("score start: isError %v, %v; want done, the kb-root, state starting, the state-dir, the pid and %q", isError, start, wantWait)
-	}
-	if _, named := start["run"]; named {
-		t.Errorf("a run still starting names a run: %v", start)
 	}
 }
 

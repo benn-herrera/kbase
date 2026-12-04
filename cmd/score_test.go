@@ -402,9 +402,8 @@ func TestScoreFailedRunCarriesResumeBeforeFailures(t *testing.T) {
 func TestScoreFailedRunClosesOnFailures(t *testing.T) {
 	repo, state := scoreRepo(t), t.TempDir()
 	// The records' directory refuses every new file, which is where a landing
-	// writes; the page stands current from scoreRepo's refresh, so the run's
-	// start refresh has no changed file to write and the walk reaches its one
-	// item.
+	// writes; nothing before the landing writes the KB, so the walk reaches its
+	// one item.
 	dir := filepath.Join(repo, kb.KBDir, kb.IndexDir)
 	if err := os.Chmod(dir, 0o555); err != nil {
 		t.Fatal(err)
@@ -419,6 +418,35 @@ func TestScoreFailedRunClosesOnFailures(t *testing.T) {
 	}
 	if items := got.doc.items("failures"); len(items) != 1 {
 		t.Errorf("failures %v, want the one item the run failed\n%s", items, got.stdout)
+	}
+}
+
+// TestScoreThatLandsNothingLeavesTheKBAsItFoundIt: a run whose every call
+// fails lands no value, so it writes nothing under kb-root/ — a stale summary
+// page stays stale, and the temps a killed writer left stay where they are.
+func TestScoreThatLandsNothingLeavesTheKBAsItFoundIt(t *testing.T) {
+	repo, state := scoreRepo(t), t.TempDir()
+	root := filepath.Join(repo, kb.KBDir)
+	page := filepath.Join(root, kb.RegisterFile)
+	text, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatalf("the fixture's summary page: %v", err)
+	}
+	writeRepo(t, repo, map[string]string{
+		kb.KBDir + "/" + kb.RegisterFile:            string(text) + "A line no refresh wrote.\n",
+		kb.KBDir + "/" + kb.TempDir + "/killed.tmp": "half a write",
+	})
+	before := dirBytes(t, root)
+	got := scoreIn(t, repo, state, scoreOptions{Pass: query.PassRigor}, func() model.Client {
+		m := modeltest.NewScriptedMock(nil, nil)
+		m.SetError(model.StatusError{Code: http.StatusBadRequest, Body: `{"error":{"message":"no"}}`})
+		return m.Client()
+	})
+	if got.doc.Outcome != "failed" {
+		t.Fatalf("the run = %s, want failed\n%s", got.doc.Outcome, got.stdout)
+	}
+	if after := dirBytes(t, root); !maps.Equal(after, before) {
+		t.Errorf("kb-root/ changed under a run that landed nothing:\nbefore %v\nafter  %v", slices.Sorted(maps.Keys(before)), slices.Sorted(maps.Keys(after)))
 	}
 }
 
@@ -461,8 +489,8 @@ func TestScoreRefusesADryRunOnAnOlderKB(t *testing.T) {
 // TestScoreSaysTheKeyTravelsInCleartext: a run whose endpoint is http:// to a
 // host off the local network, with a key configured, says so in one line on stderr
 // and proceeds — the same line `build` writes, naming the host and never the key.
-// A local-network endpoint says nothing of it: on a PATH without dot, stderr holds
-// only the lines saying no sheet was drawn.
+// A local-network endpoint says nothing of it: on a PATH without dot, stderr is
+// empty.
 func TestScoreSaysTheKeyTravelsInCleartext(t *testing.T) {
 	for _, tc := range []struct {
 		name, url string
@@ -485,12 +513,10 @@ func TestScoreSaysTheKeyTravelsInCleartext(t *testing.T) {
 				t.Fatalf("the run: outcome %s\n%s", got.doc.Outcome, got.stdout)
 			}
 			if !tc.warn {
-				// The run refreshes at its start, saying that dot is absent;
-				// its landing's derivation says nothing on stderr.
-				var noDot bytes.Buffer
-				sayNoDot(&noDot, "score")
-				if want := noDot.String(); got.stderr != want {
-					t.Errorf("stderr = %q, want %q alone for %s", got.stderr, want, tc.url)
+				// Nothing the run does says that dot is absent: its landing's
+				// derivation says nothing on stderr.
+				if got.stderr != "" {
+					t.Errorf("stderr = %q, want it empty for %s", got.stderr, tc.url)
 				}
 				return
 			}

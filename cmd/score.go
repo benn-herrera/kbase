@@ -240,7 +240,7 @@ func scoreRun(opts scoreOptions) (outcome string, fields []toolresult.Field) {
 	}
 
 	// The scoring role, resolved before the KB is opened: a configuration that
-	// names no model for it refuses before the run's start refresh, with the
+	// names no model for it refuses before the run takes its locks, with the
 	// run's own keys and nothing written. A dry run asks nothing, so it
 	// resolves no role and refuses nothing for one (§8).
 	var ep config.Endpoint
@@ -295,15 +295,6 @@ func scoreRun(opts scoreOptions) (outcome string, fields []toolresult.Field) {
 		}
 	}()
 
-	// The run's start refresh: the derived files are current before the walk,
-	// and each landing's own derivation keeps them so. It holds the KB's write
-	// lock as every write does, and releases it before the walk asks anything.
-	// A dry run writes nothing.
-	if !opts.DryRun {
-		if outcome, f, stop := scoreRefresh(root, src, fields, opts); stop {
-			return outcome, f
-		}
-	}
 	inv := score.Invocation{KBRoot: root, Source: src, StateDir: dir, Run: run, Resume: opts.Resume,
 		Pass: pass, Node: opts.Node, Edge: edge, Rescore: rescore, DryRun: opts.DryRun, Log: opts.Logger, Open: kbload.Open}
 	if !opts.DryRun {
@@ -399,29 +390,6 @@ func scoringLaunch(opts scoreOptions, reg *modelclient.Registry, ep config.Endpo
 func runKeys(fields []toolresult.Field, dir, pass string) []toolresult.Field {
 	return append(slices.Clone(fields),
 		toolresult.Field{Key: "state-dir", Value: dir}, toolresult.Field{Key: "pass", Value: pass})
-}
-
-// scoreRefresh is the run's refresh over src, its outcome and fields where it
-// refuses or fails, and ok false where it wrote what it could. The refresh
-// writes the KB, so it holds the KB's write lock; the run holds the operation
-// lock itself, so no run can be holding it out. A lock it cannot take is the
-// run's own answer. A machine with no Graphviz dot draws no sheet, and says
-// so.
-func scoreRefresh(root string, src *kb.Source, fields []toolresult.Field, opts scoreOptions) (outcome string, out []toolresult.Field, stop bool) {
-	release, outcome, items, err := holdWriting(root, "re-run "+argmark.Call("score", nil), false, opts.Logger)
-	if err != nil {
-		outcome, out = failed(fields, err)
-		return outcome, out, true
-	}
-	if release == nil {
-		return outcome, append(fields, toolresult.Field{Key: toolresult.RefusalsKey, Value: items}), true
-	}
-	defer release()
-	_, _, noDot, err := index.RefreshReporting(src, opts.Logger)
-	if noDot {
-		sayNoDot(opts.Stderr, "score")
-	}
-	return refusalOrFailure(fields, err)
 }
 
 // scoreResume is the call that continues the run: a resume over the same

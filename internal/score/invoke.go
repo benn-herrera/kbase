@@ -43,7 +43,7 @@ func RunID(dir, resume string, dryRun bool) (string, error) {
 }
 
 // Invocation is one invocation of a scoring run, from a KB its caller has
-// opened, refreshed and locked.
+// opened and locked.
 type Invocation struct {
 	// KBRoot is the KB's kb-root/, Source the KB as the caller opened it.
 	KBRoot string
@@ -318,6 +318,11 @@ func inKB(ix *query.Index, it query.Item) bool {
 // no lock kept it out — fails with errTextChanged, so the hash the edit op
 // records is always the hash of the text the value judged. A KB that does not
 // open or load fails every value.
+//
+// Only a landing that issues a batch touches kb-root/: before the batch it
+// removes the kb-temp a killed writer left, failing every batched value where
+// it cannot, and after the batch, the lock still held, the one the batch made.
+// A landing that issues none leaves kb-root/ as it found it.
 func landValues(open func(kbRoot string) (*kb.Source, error), root string, values []Landing, lg log.Logger) []error {
 	errs := make([]error, len(values))
 	if len(values) == 0 {
@@ -335,13 +340,6 @@ func landValues(open func(kbRoot string) (*kb.Source, error), root string, value
 		return errs
 	}
 	defer release()
-	// Deferred after release, so it runs first: the landing's kb-temp goes
-	// while the lock is still held.
-	defer func() {
-		if err := kbwrite.RemoveTemps(root); err != nil {
-			lg.Warn("kb-temp outlived the landing; the next writer removes it", "kb-root", root, "error", err)
-		}
-	}()
 	ix, g, err := graphAt(open, root)
 	if err != nil {
 		for i := range values {
@@ -370,7 +368,19 @@ func landValues(open func(kbRoot string) (*kb.Source, error), root string, value
 		}
 		batch = append(batch, i)
 	}
+	if len(batch) == 0 {
+		return errs
+	}
+	if err := kbwrite.RemoveTemps(root); err != nil {
+		for _, i := range batch {
+			errs[i] = err
+		}
+		return errs
+	}
 	landBatch(root, values, batch, errs, lg)
+	if err := kbwrite.RemoveTemps(root); err != nil {
+		lg.Warn("kb-temp outlived the landing; the next writer removes it", "kb-root", root, "error", err)
+	}
 	return errs
 }
 
