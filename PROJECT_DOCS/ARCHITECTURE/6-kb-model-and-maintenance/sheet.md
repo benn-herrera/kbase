@@ -32,8 +32,9 @@ straight-line splines and renders it once more; where both fail, the first error
 `dot` it renders nothing, leaves existing sheets as they are, and yields the placeholder only for a root
 that has no sheet.
 
-Every rebuild of the derived views (`index.UpdateFormat`, every caller of `index.Refresh`: `init`,
-the build's `phase-3a`; and a write batch's `index.PlanDerivation`) reaches the
+Every rebuild of the derived views (`index.UpdateFormat`; `index.RefreshReporting`, and
+`index.Refresh`, which wraps it, whoever calls them; and a write batch's `index.PlanDerivation`)
+reaches the
 sheet through one interface, `index`'s `planSheet`, which renders every sheet on each call and yields
 one only where its bytes change, with no ownership test on an existing sheet. A rebuild writes what it
 yields; a batch writes it with its records. `verify` does not reach it.

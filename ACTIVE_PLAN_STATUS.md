@@ -15,5 +15,5 @@
 | P11 | landed | mechanical | shipped | abc724c4743e8e9d7 |  |
 | P12 | landed | expert | shipped | a97ae0606beb133a6 |  |
 | P13 | landed | mechanical | shipped | a902418f29cdcf734 |  |
-| P14 | in progress | mechanical | persistent | a50cb05f4120798a0 | done-line check-links cannot run while the working-tree justfile names a missing 'devpro' recipe |
+| P14 | landed | mechanical | persistent | a50cb05f4120798a0 |  |
 | P15 | dispatchable | expert | persistent |  |  |
