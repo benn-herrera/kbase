@@ -143,13 +143,13 @@ A run asks a model for minutes: at a terminal `kbase score` blocks until the wal
 the run's identity, `kbase wait` reporting the outcome. `--ask-concurrency` and `--timeout` (one
 item's call, default 30 s) bound the asks.
 
-**Locks.** A write batch and `update-format` hold the KB write lock for the whole run.
-A writer that cannot take it within 30 s gets `retry`. While a build or a score run holds the
-operation lock, these are refused at once (`check: lock`). A build waits out a write in progress for
-up to 30 s. `kbase score` takes the write lock around its start refresh and its one landing, never
-across the run. A resume restores every path under `kb-root/` to the last boundary, so edits made
-while a build is interrupted are lost unless carried in git. `verify`, `export-latex` and the
-queries take no lock. Locks are advisory and Unix only.
+**Locks.** A write batch and `update-format` hold the KB write lock for the whole run. A writer
+that cannot take it within 30 s gets `retry`. While a build or a score run holds the operation
+lock, these are refused at once (`check: lock`). A build waits out a write in progress for up to
+30 s. `kbase score` takes the write lock only around its one landing, never across the run. A
+resume restores every path under `kb-root/` to the last boundary, so edits made while a build is
+interrupted are lost unless carried in git. `verify`, `export-latex` and the queries take no lock.
+Locks are advisory and Unix only.
 
 **Demoted edges.** When the build breaks a dependency cycle, it cuts one edge of the cycle and
 records it as a `demoted` edge that keeps the edge it replaced whole, relation and bearing
