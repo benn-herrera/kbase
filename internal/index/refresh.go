@@ -49,8 +49,8 @@ func refusal(err error) error {
 	return err
 }
 
-// Precheck is what a refresh and update-format refuse before they write: a
-// kb-root that is not a directory or whose CLAUDE.md is not the redirect.
+// Precheck refuses a KB no write may go over: a kb-root that is not a
+// directory or whose CLAUDE.md is not the redirect.
 func Precheck(src *kb.Source) error {
 	kbRoot := src.Root()
 	if info, err := os.Stat(kbRoot); err != nil || !info.IsDir() {

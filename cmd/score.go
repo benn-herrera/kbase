@@ -269,6 +269,13 @@ func scoreRun(opts scoreOptions) (outcome string, fields []toolresult.Field) {
 	if outcome, f, stop := refusalOrFailure(fields, index.PendingConversion(src)); stop {
 		return outcome, f
 	}
+	// A KB the write of the results would refuse is refused before the run
+	// takes its locks. A dry run writes nothing.
+	if !opts.DryRun {
+		if outcome, f, stop := refusalOrFailure(fields, index.Precheck(src)); stop {
+			return outcome, f
+		}
+	}
 
 	run, err := score.RunID(dir, resumed, opts.DryRun)
 	if err != nil {

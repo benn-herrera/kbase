@@ -634,6 +634,31 @@ func TestLandValuesReissuesEachValueARefusalNamingNoEntryCovers(t *testing.T) {
 	}
 }
 
+// TestLandValuesClearsAKilledWritersTemps: a landing that writes its batch
+// leaves no kb-temp/ behind, the temps a killed writer left there included.
+func TestLandValuesClearsAKilledWritersTemps(t *testing.T) {
+	root := invokeKB(t)
+	left := filepath.Join(root, kb.TempDir, "killed.tmp")
+	if err := os.MkdirAll(filepath.Dir(left), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(left, []byte("half a write"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	values := invokeValues()
+	for i := range values {
+		values[i].Judged = judgedNow(t, root, values[i].Item)
+	}
+	for i, err := range landValues(openOnDisk, root, values, log.Discard()) {
+		if err != nil {
+			t.Errorf("value %d failed: %v", i, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, kb.TempDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("%s stands after the landing: %v", kb.TempDir, err)
+	}
+}
+
 // unloadableKB is invokeKB with an edge naming a node no record carries, a load
 // error, and the bytes of its two record files as they stand when called.
 func unloadableKB(t *testing.T) (string, func() []string) {

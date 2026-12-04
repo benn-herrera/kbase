@@ -570,6 +570,29 @@ func TestScoreRefusals(t *testing.T) {
 	}
 }
 
+// TestScoreRefusesAKBWhoseCLAUDEIsNotTheRedirect: a run over a KB whose
+// CLAUDE.md is not the redirect is refused before it takes its locks — a build
+// holding them does not turn it away first — and asks nothing.
+func TestScoreRefusesAKBWhoseCLAUDEIsNotTheRedirect(t *testing.T) {
+	repo, state := scoreRepo(t), t.TempDir()
+	writeRepo(t, repo, map[string]string{kb.KBDir + "/" + kb.AgentsRedirectFile: "# Notes kept here\n"})
+	release, err := build.Hold(filepath.Join(repo, kb.KBDir), t.TempDir(), buildstore.KindBuild, "", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	got := scoreIn(t, repo, state, scoreOptions{Pass: query.PassRigor}, nil)
+	if got.doc.Outcome != "refused" {
+		t.Fatalf("outcome %s, want refused\n%s", got.doc.Outcome, got.stdout)
+	}
+	if items := got.doc.items("refusals"); len(items) != 1 || items[0]["check"] != kb.UnmigratedAgentsCheck {
+		t.Errorf("refusals %v, want one %s refusal\n%s", items, kb.UnmigratedAgentsCheck, got.stdout)
+	}
+	if got.dialled != 0 {
+		t.Errorf("a refused run dialled %d clients", got.dialled)
+	}
+}
+
 // TestScoreRetriesWhileAnotherRunHoldsTheStore: a store another run holds is a
 // retry naming it — the run takes the operation lock first and lets it go on
 // the way out.
