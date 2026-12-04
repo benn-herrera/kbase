@@ -75,10 +75,10 @@ type Landing struct {
 
 // Write lands a wave's values in one landing, and returns one error per
 // value, in the order given: nil where it landed, and otherwise why it did not,
-// that item then recorded failed and the run going on. The batch a landing
-// issues rebuilds the derived views, and nothing else does. A resume folds a stopped invocation's results and
-// re-prices through this same seam, so every value reaches the KB by the path
-// a landing takes.
+// that item then recorded failed and the run going on. Within a run, the batch
+// a landing issues is the only rebuild of the derived views. A resume folds a
+// stopped invocation's results and re-prices through this same seam, so every
+// value reaches the KB by the path a landing takes.
 type Write func(values []Landing) []error
 
 // Skip is whether this invocation skips it: the walk asks it nothing and lands
@@ -118,8 +118,7 @@ type Result struct {
 
 // Runner is one score run: the set it walks, its pass, where its calls go,
 // where an answer lands and where the attempt is recorded. It does no I/O of
-// its own — the ledger writes the run's record, and the write seam its values
-// in a batch that rebuilds the derived views; nothing else rebuilds them.
+// its own — the ledger writes the run's record, and the write seam its values.
 type Runner struct {
 	Source *kb.Source
 	Index  *query.Index
