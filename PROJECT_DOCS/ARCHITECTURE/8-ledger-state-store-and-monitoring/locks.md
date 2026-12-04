@@ -36,7 +36,7 @@ read from the store the first file names. A second run on the same store through
 where only `<state-dir>/lock` is held, is `retry` (`takeLock`). `buildstore.ReadHolder` refuses a record
 naming no known `Kind` (`check: state-dir`, `path` the record): it is a store another version wrote and
 is never read as a build's. A scoring run takes the lock through the same `build.Hold`, in
-`cmd/score.go`, before it writes its first record or does its start rebuild.
+`cmd/score.go`, before it writes its first record.
 
 A build's order is: refuse a store newer than this kbase at open; `<git dir>/kbase-operation.lock`;
 `<state-dir>/lock`; ready the store (upgrade and write `format`); the run event; prune the captured
@@ -60,10 +60,10 @@ which exists before `kb-root/` does and leaves nothing to clean up, waiting up t
 One write lock). `write.Run` takes no lock;
 the caller holds `LockKB` across it, except the build, which holds the run lock instead. `verify` and
 the queries take no lock. The callers are
-`cmd`'s `holdKB` (write batches, `update-format` and `init`) and `holdWriting`, and
+`cmd`'s `holdKB` (write batches, `update-format` and `init`) and
 `score.landValues`. `holdKB` probes `build.RunningOperation` for a held run lock before it waits on the
 write lock and again after taking it, so a run that started during the wait is refused at once. A scoring
-run's own start rebuild (`scoreRefresh`) and `landValues` take the KB write lock and make no probe: they
-write as the run that holds the run lock. A scoring run holds the KB write lock around writing its
-results and around its start rebuild, never across the run ([§6](../6-kb-model-and-maintenance/scoring/writing-the-results.md)).
+run's `landValues` takes the KB write lock and makes no probe: it writes as the run that holds the run
+lock. A scoring run holds the KB write lock only around writing its results, never across the run
+([§6](../6-kb-model-and-maintenance/scoring/writing-the-results.md)).
 

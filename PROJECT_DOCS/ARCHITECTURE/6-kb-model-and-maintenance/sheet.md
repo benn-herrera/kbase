@@ -33,7 +33,7 @@ straight-line splines and renders it once more; where both fail, the first error
 that has no sheet.
 
 Every rebuild of the derived views (`index.UpdateFormat`, every caller of `index.Refresh`: `init`,
-`score`'s start rebuild, the build's `phase-3a`; and a write batch's `index.PlanDerivation`) reaches the
+the build's `phase-3a`; and a write batch's `index.PlanDerivation`) reaches the
 sheet through one interface, `index`'s `planSheet`, which renders every sheet on each call and yields
 one only where its bytes change, with no ownership test on an existing sheet. A rebuild writes what it
 yields; a batch writes it with its records. `verify` does not reach it.

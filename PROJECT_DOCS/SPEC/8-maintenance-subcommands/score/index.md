@@ -45,6 +45,6 @@ Contents:
 - [§8 The ledger and resume](the-ledger-and-resume.md)
 - [§8 `ask_sha256` records the ask set and gates nothing](ask-sha256-records-the-ask-set-and-gates-nothing.md)
 - [§8 The run's locks](the-run-s-locks.md)
-- [§8 Refresh and format](refresh-and-format.md)
+- [§8 Preconditions and writes](preconditions-and-writes.md)
 - [§8 Outcomes](outcomes.md)
 - [§8 The closing record](the-closing-record.md)

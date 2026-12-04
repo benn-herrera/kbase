@@ -16,8 +16,8 @@ SPEC §10 The migration announces itself). `build` is the one loader that return
 mid-build KB is not a finished state, and its checkpoint commits own that history.
 
 `update-format` alone saves a migrated source (`index.UpdateFormat`). Every other writer refuses it
-through `index.PendingConversion` before it writes: `write.Run`, `score`'s verb before its start
-rebuild of the derived views, and the build's resume (`loadFormat`). No write lands on an unconverted
+through `index.PendingConversion` before it writes: `write.Run`, `score`'s verb before it takes the
+run's locks, and the build's resume (`loadFormat`). No write lands on an unconverted
 tree. The conversion's result is formatted in [§12](../12-constants/format-migration-spec-10/index.md).
 `kb.MigratedSource` carries the paths the conversion made obsolete, and the save removes them.
 

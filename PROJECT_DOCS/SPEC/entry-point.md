@@ -86,7 +86,7 @@ Contents:
     - [§8 The ledger and resume](8-maintenance-subcommands/score/the-ledger-and-resume.md)
     - [§8 `ask_sha256` records the ask set and gates nothing](8-maintenance-subcommands/score/ask-sha256-records-the-ask-set-and-gates-nothing.md)
     - [§8 The run's locks](8-maintenance-subcommands/score/the-run-s-locks.md)
-    - [§8 Refresh and format](8-maintenance-subcommands/score/refresh-and-format.md)
+    - [§8 Preconditions and writes](8-maintenance-subcommands/score/preconditions-and-writes.md)
     - [§8 Outcomes](8-maintenance-subcommands/score/outcomes.md)
     - [§8 The closing record](8-maintenance-subcommands/score/the-closing-record.md)
   - [§8 `probe`](8-maintenance-subcommands/probe.md)

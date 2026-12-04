@@ -74,8 +74,8 @@ fails the test. A rule that names a `cmd` file is checked at file level (`TestCm
 - `internal/score` imports `model` nowhere: the endpoint is below the verb's model-call interface,
   so the runner, the parse and the ledger learn nothing of what answered. It imports
   `write` for a writing-the-results batch's ops and its lock, and never `build`, `kbload`,
-  `statedir` or `kbdocs`: the verb takes the run's locks, opens the KB, resolves the state directory
-  and runs the start rebuild of the derived views. A batch reopens the KB, to compare each value's
+  `statedir` or `kbdocs`: the verb takes the run's locks, opens the KB and resolves the state
+  directory. A batch reopens the KB, to compare each value's
   judged hash with its item's text as the text is now, only through the function the verb supplies
   (`score.Invocation.Open`, `kbload.Open` in `cmd/score.go`). Only `cmd` and `internal/mcp` import
   `score`.

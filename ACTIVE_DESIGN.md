@@ -12,7 +12,7 @@ The preceding is a summary of the detailed design below. Summaries are unavoidab
 
 ## SPEC delta
 
-### [SPEC §8 Refresh and format](PROJECT_DOCS/SPEC/8-maintenance-subcommands/score/refresh-and-format.md)
+### SPEC §8 Refresh and format (PROJECT_DOCS/SPEC/8-maintenance-subcommands/score/refresh-and-format.md)
 
 This leaf is removed; SPEC §8 Preconditions and writes replaces it.
 

@@ -2,8 +2,8 @@
 
 **Pattern:** Command orchestration; detached background job.
 
-`runScore` calls `scoreRun`, the body. `cmd/score.go` keeps the role, the `Ask`, the locks, the start
-rebuild and the resume call, in this order:
+`runScore` calls `scoreRun`, the body. `cmd/score.go` keeps the role, the `Ask`, the locks and the
+resume call, in this order; none writes under `kb-root/`:
 
 1. `scoreUsage`'s checks of the scope arguments together and of `--edge`'s form, then the
    `--ask-concurrency` check.
@@ -13,18 +13,17 @@ rebuild and the resume call, in this order:
    `--scoring-model` supplying or overriding the model. It is skipped under `--dry-run`, so a setup
    refusal writes nothing and mints no run.
 4. `openKB` and the `migration` record; the load-error refusal; the pending-conversion refusal
-   (`index.PendingConversion`).
+   (`index.PendingConversion`); and, skipped under `--dry-run`, the refusal the write of the results
+   would make of the KB as it stands (`index.Precheck`).
 5. `score.RunID`, then the run's locks through `build.Hold` ([§8](../../8-ledger-state-store-and-monitoring/locks.md)), before any record of the run
    is written.
-6. One rebuild of the derived views through `holdWriting`, skipped under `--dry-run`, which releases the
-   KB write lock before the loop.
-7. The `Launch`, `scoringLaunch`, then `score.Invoke` given that `Launch`.
+6. The `Launch`, `scoringLaunch`, then `score.Invoke` given that `Launch`.
 
 The result is assembled in this order: `roles` where the report's `Asked` says the loop was
 handed the `Launch`, then `run`, `ledger`, `counts`, a dry run's `ask` and `skip`, and `scored`;
 `resume` (`scoreResume`) where an item failed or was not reached, ahead of the final record; and last
 the report's `failures` on `failed`, or its `cancelled` on `cancelled`. The batch that writes the
-results rebuilds the derived views, so no rebuild follows the loop. `persistScoreResult` writes the
+results rebuilds the derived views, so no rebuild precedes or follows the loop. `persistScoreResult` writes the
 stored result beside the ledger (`score.WriteStoredResult`) before the locks are released, so `wait` reads
 the result the verb emitted. The records and `resume`'s reach: SPEC §8 Outcomes and The closing record.
 
