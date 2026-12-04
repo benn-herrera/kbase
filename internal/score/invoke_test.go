@@ -634,6 +634,46 @@ func TestLandValuesReissuesEachValueARefusalNamingNoEntryCovers(t *testing.T) {
 	}
 }
 
+// TestLandValuesFailsTheEntryARefusalNamesAndLandsTheRest: where the records
+// the write batch reads lack an edge the KB read at the reopen carries, the
+// batch refuses that edge's entry, so its value fails and the batch is issued
+// again without it, landing the claims' values.
+func TestLandValuesFailsTheEntryARefusalNamesAndLandsTheRest(t *testing.T) {
+	isSupports := func(e kb.ScorableEdge) bool {
+		return e.Relation == kb.RelationSupports && e.Source == "clm-aaaaaa" && e.Target == "clm-bbbbbb"
+	}
+	root := invokeKB(t)
+	src := kb.OnDisk(root)
+	g, err := kb.LoadGraph(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Scorable = slices.DeleteFunc(g.Scorable, isSupports)
+	if err := os.WriteFile(src.KBPath(kb.GraphEdgesFile), kb.EncodeEdges(g), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	standing := invokeKB(t)
+	values := invokeValues()
+	for i := range values {
+		values[i].Judged = judgedNow(t, standing, values[i].Item)
+	}
+	reopened := func(string) (*kb.Source, error) { return kb.OnDisk(standing), nil }
+	errs := landValues(reopened, root, values, log.Discard())
+	if len(errs) != len(values) || errs[0] != nil || errs[1] != nil || errs[2] == nil {
+		t.Fatalf("errors %v, want the claims landed and the edge failed", errs)
+	}
+	if a, b := rigorAt(t, root, "clm-aaaaaa"), rigorAt(t, root, "clm-bbbbbb"); a != 0.85 || b != 0.7 {
+		t.Errorf("the rigor values are %v and %v, want the batch's 0.85 and 0.7", a, b)
+	}
+	after, err := kb.LoadGraph(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(after.Scorable, isSupports) {
+		t.Error("the refused edge's landing wrote the edge")
+	}
+}
+
 // TestLandValuesClearsAKilledWritersTemps: a landing that writes its batch
 // leaves no kb-temp/ behind, the temps a killed writer left there included.
 func TestLandValuesClearsAKilledWritersTemps(t *testing.T) {
