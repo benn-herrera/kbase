@@ -1,5 +1,7 @@
 # A scoring run writes the KB only when it writes its results
 
+Release: 0.11.3
+
 The plan for [ACTIVE_DESIGN.md](ACTIVE_DESIGN.md). It lands the design's change in four packages,
 then the post-plan review and its burndown.
 
@@ -8,7 +10,7 @@ then the post-plan review and its burndown.
 - **Order.** P1 → P2 → P3 → P4 → P5 → P6, each after the one before has landed. P1 and P2 change Go
   code in `cmd/` and `internal/score/` and share the build, so they run serially. P3 and P4 change
   documents only. They follow P2 so that they describe landed code, and they run serially so that
-  P4's commit is the plan's one checkpoint.
+  P4's commit is the plan's checkpoint.
 - **Before the first edit**, every executor runs `git status --short`. Any path in its package's
   scope that shows as modified is someone else's work in progress: stop and report.
 - **Who commits.** Executors do not commit and do not edit `ACTIVE_PLAN_STATUS.md`. The dispatching
@@ -47,9 +49,8 @@ then the post-plan review and its burndown.
 - **No shim.** The repository has release tags (`git tag --sort=-v:refname | head -1` → `v0.11.2`),
   but the design removes the start rebuild outright. No package keeps a flag or a fallback for it.
 - **The design and the plan leave.** The commit that lands the plan deletes `ACTIVE_DESIGN.md`,
-  `ACTIVE_PLAN.md`, `ACTIVE_PLAN_STATUS.md` and `ACTIVE_PLAN_REVIEW.md`. That commit is the one that
-  sets the last burndown item's row to `landed`. Where the review finds nothing to fix, it is P6's
-  own commit.
+  `ACTIVE_PLAN.md`, `ACTIVE_PLAN_STATUS.md` and `ACTIVE_PLAN_REVIEW.md`. That commit is P15's
+  closing commit (Post-plan burndown, **P15's closing commit lands the plan**).
 
 ## P1 Refuse a KB the write of the results would refuse, before the run's locks
 
@@ -348,6 +349,486 @@ the trigger holds after all, and the review adds the `architect` reading of
 
 ## Post-plan burndown
 
+The items below are drafted from `ACTIVE_PLAN_REVIEW.md`, one per root-cause group and executor.
+R1 and R2 each touch documents owned by more than one executor, so each is split by executor: the
+project documents go to `devpro:prompt-engineer`, `docs/maintaining.md` to `devpro:tech-writer`
+and Go to `devpro:go-coder`. R4 is split the same way.
+
+Each item's title names its review group (R1–R5).
+
+`just devpro-check-design-deltas-applied` reports `drifted`; no item runs it.
+
+**Where the items differ from the review.**
+
+- A landing whose values all fail before the batch still takes the write lock
+  (`internal/score/invoke.go:331`, `release, err := write.LockKB(root)`, before the gate loop). Only
+  a landing with no values takes none (`internal/score/ledger.go:497`, `if len(values) > 0 {`;
+  `:1217`, `if len(moves) == 0 {`). No text below says a run without a batch takes no lock.
+- `PROJECT_DOCS/SPEC/3-compatibility-contract/stamped-documents.md` is not edited. Its sentence
+  already covers score: "A write refuses where `CLAUDE.md` exists and is not the redirect".
+- `TestLandValuesFailsAGoneItemAndLandsTheRest` gains no `errItemGone` assertion, since
+  `internal/score/invoke_test.go:674` and `:459` already pin it. P13 corrects its messages only.
+
+**Order.**
+
+- The Go items run serially: P9 → P12 → P13, each after the one before has landed. They share the
+  build, and P12 and P13 both edit `internal/score/invoke_test.go`.
+- P8 → P11 run serially, because both edit one paragraph of `docs/maintaining.md`.
+- P7, P10 and P14 edit disjoint files. They may run beside each other and beside the two chains
+  above, up to the concurrent-dispatch cap.
+- **P15 runs last.** It is dispatched only once the rows of P7–P14 are `landed`.
+
+**P15's closing commit lands the plan.** It is one commit. It carries P15's work and deletes the
+four ACTIVE files. In order, the session:
+
+1. runs `just checkpoint` (about 189 s) and goes on only once that run passes;
+2. sets P15's row to `landed` through `edit-plan-ticket`, so the row is current in the tree up to
+   the deletion;
+3. removes `ACTIVE_DESIGN.md`, `ACTIVE_PLAN.md`, `ACTIVE_PLAN_STATUS.md` and
+   `ACTIVE_PLAN_REVIEW.md` with `git rm -f` (house rule `a-move-is-git-mv-a-deletion-git-rm.md`);
+4. commits P15's scope and those four paths, with a message that records that P15 landed and
+   that the plan landed.
+
+**Line numbers below are from f908a12.** Locate each site by its quoted text, and use a line
+number only as a hint. The Kickoff's "Before the first edit" and "Who commits" bullets apply to
+every item. Measured costs of the done-line targets: `just edit-gate` about 4 s, `just test`
+about 140 s, `just test-integration` about 62 s, `just check-links` a few seconds.
+
 ### P6 Post-plan burndown: draft the items
 
-Drafted from `ACTIVE_PLAN_REVIEW.md` once the post-plan review lands.
+The items are P7 to P15, below.
+
+### P7 Correct the ARCHITECTURE and SPEC statements of when a scoring run writes the KB (R1)
+
+**Lifetime:** persistent. **Rating:** mechanical. **Executor:** `devpro:prompt-engineer`.
+
+**Scope:**
+
+- `PROJECT_DOCS/ARCHITECTURE/6-kb-model-and-maintenance/scoring/the-verb.md`
+- `PROJECT_DOCS/SPEC/8-maintenance-subcommands/write-batches/one-write-lock.md`
+- `PROJECT_DOCS/SPEC/8-maintenance-subcommands/score/preconditions-and-writes.md`
+
+Apply each pair word for word. Match each passage across its target's line breaks. Leave the
+target's existing line layout alone, apart from the replaced text.
+
+1. `the-verb.md`, lines 5–6.
+
+   As it stands:
+
+   ```text
+   `cmd/score.go` keeps the role, the `Ask`, the locks and the resume call, in this order; none writes under `kb-root/`:
+   ```
+
+   Becomes:
+
+   ```text
+   `cmd/score.go` keeps the role, the `Ask`, the locks and the resume call, in this order. Nothing before `score.Invoke` writes under `kb-root/`, and within it only its landings do ([Writing the results](writing-the-results.md)):
+   ```
+
+2. `the-verb.md`, lines 25–26.
+
+   As it stands:
+
+   ```text
+   The batch that writes the results rebuilds the derived views, so no rebuild precedes or follows the loop.
+   ```
+
+   Becomes:
+
+   ```text
+   Each landing's batch rebuilds the derived views, and nothing else in the run does: on `--resume`, the landings of the stopped invocation's results and of the values the re-price moves ([The re-price](the-re-price.md)), before the loop, and the loop's own landing, after it.
+   ```
+
+3. `one-write-lock.md`, line 3.
+
+   As it stands:
+
+   ```text
+   `score` takes it only around writing its results — every value the run produced, after the item loop — never across the run ([§8](../score/writing-the-results.md)).
+   ```
+
+   Becomes:
+
+   ```text
+   `score` takes it only while it writes values — after the item loop, the values the loop produced, and on `--resume`, before it, the values a stopped invocation answered and those a changed table moves — never across the run ([§8](../score/writing-the-results.md)).
+   ```
+
+4. `preconditions-and-writes.md`, line 3. Make two replacements:
+   - `A KB in an older format is refused before it too` becomes
+     `A KB in an older format is refused before the locks too`.
+   - `Every run but a dry run also refuses before it a KB` becomes
+     `Every run but a dry run also refuses before its locks a KB`.
+
+5. `preconditions-and-writes.md`, line 5, the first sentence.
+
+   As it stands:
+
+   ```text
+   A run writes nothing under `kb-root/` before the write of its results ([Writing the results](writing-the-results.md)), and that write writes only where at least one value reaches its batch.
+   ```
+
+   Becomes:
+
+   ```text
+   A run writes under `kb-root/` only when it writes values ([Writing the results](writing-the-results.md), [One write lock](../write-batches/one-write-lock.md)), and only where at least one value reaches the batch.
+   ```
+
+6. `preconditions-and-writes.md`, line 5, the last sentence's end.
+
+   As it stands:
+
+   ```text
+   is reported by `verify` (`register-freshness`, [§8](../verify.md)); every derived view is rebuilt by the next write batch, a later run's write of its results included.
+   ```
+
+   Becomes:
+
+   ```text
+   is reported by `verify` (`register-freshness`, [§8](../verify.md)) and rebuilt by the next write batch ([§8](../write-batches/writes-leave-nothing-stale.md)).
+   ```
+
+**Done when:**
+
+- `just check-links` passes.
+- This search returns nothing:
+
+  ```
+  git grep -n -e 'no rebuild precedes' -e 'none writes under' -e 'after the item loop — never' -e 'that write writes' -e 'refused before it too' -- PROJECT_DOCS
+  ```
+
+### P8 Correct the maintainer's guide on when a scoring run writes the KB (R1)
+
+**Lifetime:** shipped. **Rating:** mechanical. **Executor:** `devpro:tech-writer`.
+
+**Scope:** `docs/maintaining.md`.
+
+1. Lines 121–122.
+
+   As it stands:
+
+   ```text
+   — an item and the reason its ledger line recorded, or a refresh's own error —
+   ```
+
+   Becomes:
+
+   ```text
+   — an item and the reason its ledger line recorded —
+   ```
+
+   The run reaches no refresh now: `git grep -n -i refresh -- cmd/score.go 'internal/score/*.go' ':!*_test.go'`
+   returns nothing. SPEC `PROJECT_DOCS/SPEC/8-maintenance-subcommands/score/the-closing-record.md`
+   gives `failures` one item for each item the ledger records `failed`.
+
+2. Lines 127–129.
+
+   As it stands:
+
+   ```text
+   A run refreshes the derived files once at its start, holding the KB write lock; the derivation follows the landing, so the derived files are current whenever the run exits.
+   ```
+
+   Becomes:
+
+   ```text
+   A run writes the KB only where values land. Each landing is one write batch, which rebuilds the derived files. A run that lands nothing leaves the KB as it found it, a stale summary page included, which `kbase verify` reports.
+   ```
+
+3. Line 149, in the **Locks.** paragraph.
+
+   As it stands:
+
+   ```text
+   `kbase score` takes the write lock only around its one landing, never across the run.
+   ```
+
+   Becomes:
+
+   ```text
+   `kbase score` takes the write lock only around each landing of values, never across the run. On `--resume`, it lands the stopped run's results and any re-priced values before the walk, then the walk's own.
+   ```
+
+Rewrap each changed paragraph to 100 columns. No other sentence changes.
+
+**Done when** this search returns nothing:
+
+```
+git grep -n -e "refresh's own error" -e 'once at its start' -e 'its one landing' -- docs/maintaining.md
+```
+
+### P9 State the scoring run's one rebuild once, scoped to the run (R1)
+
+**Lifetime:** shipped. **Rating:** mechanical. **Executor:** `devpro:go-coder`.
+
+**Scope:** `internal/score/run.go`. Comments only.
+
+1. The `Write` comment (`:76-81`). Its fourth line runs to 110 columns.
+   `awk 'length>100{print FNR}' internal/score/run.go` lists `65`, `79`, `244`, `277`, `405`, `445`
+   and `449`; only `79` is in scope. Replace the whole comment with:
+
+   ```go
+   // Write lands a wave's values in one landing, and returns one error per
+   // value, in the order given: nil where it landed, and otherwise why it did not,
+   // that item then recorded failed and the run going on. Within a run, the batch
+   // a landing issues is the only rebuild of the derived views. A resume folds a
+   // stopped invocation's results and re-prices through this same seam, so every
+   // value reaches the KB by the path a landing takes.
+   ```
+
+2. The `Runner` comment (`:119-122`). Its last two lines read
+   `// its own — the ledger writes the run's record, and the write seam its values` /
+   `// in a batch that rebuilds the derived views; nothing else rebuilds them.`. Replace those two
+   lines with:
+
+   ```go
+   // its own — the ledger writes the run's record, and the write seam its values.
+   ```
+
+**Done when** `just edit-gate` passes and this search returns nothing:
+
+```
+git grep -n 'nothing else rebuilds them' -- internal/score/run.go
+```
+
+### P10 List the scoring run's pre-lock refusal in the compatibility table (R2)
+
+**Lifetime:** persistent. **Rating:** mechanical. **Executor:** `devpro:prompt-engineer`.
+
+**Scope:** `PROJECT_DOCS/SPEC/3-compatibility-contract/index.md`.
+
+In the table row for `` `kb-root/CLAUDE.md` exactly `@AGENTS.md` `` (line 17), replace the second
+cell.
+
+As it stands:
+
+```text
+The precheck of a write batch's rebuild of the derived views and of `update-format` (`check: agents-redirect`, [Stamped documents](stamped-documents.md))
+```
+
+Becomes:
+
+```text
+The precheck of a write batch's rebuild of the derived views, of `update-format`, and of a scoring run that is not a dry run, before its locks (`check: agents-redirect`, [Stamped documents](stamped-documents.md))
+```
+
+The fact behind it: `cmd/score.go` calls
+`refusalOrFailure(fields, index.Precheck(src))` under `if !opts.DryRun {`. Check with
+`git grep -n 'index.Precheck(src)' -- cmd/score.go`.
+
+**Done when** `just check-links` passes and this search returns nothing:
+
+```
+git grep -n 'and of `update-format` (`check' -- PROJECT_DOCS/SPEC/3-compatibility-contract/index.md
+```
+
+### P11 State the scoring run's pre-lock refusal in the maintainer's guide (R2)
+
+**Lifetime:** shipped. **Rating:** mechanical. **Executor:** `devpro:tech-writer`.
+**Precondition:** P8 has landed, since both edit the same paragraph.
+
+**Scope:** `docs/maintaining.md`.
+
+Directly after the sentence that ends `` A KB in an older format is refused, dry run or not
+(`check: index`, remedy `kbase update-format`). `` (lines 129–130 at f908a12), add this sentence:
+
+```text
+A run that is not a dry run is also refused, before it takes its locks, where `kb-root/CLAUDE.md` exists and is not the one line `@AGENTS.md` (`check: agents-redirect`).
+```
+
+Rewrap the paragraph to 100 columns. No other sentence changes.
+
+**Done when** this search returns exactly one line, the added sentence's:
+
+```
+git grep -n 'agents-redirect' -- docs/maintaining.md
+```
+
+### P12 One home for the kb-temp clearing of a write-lock holder (R3)
+
+**Lifetime:** shipped. **Rating:** expert. **Executor:** `devpro:go-coder`.
+**Precondition:** P9 has landed (the shared build).
+
+**Scope:** `internal/write/lock.go`, `cmd/update-format.go`, `internal/score/invoke.go` and
+`internal/score/invoke_test.go`. A needed change outside this list is a stop.
+
+**The rule, coded twice today.** It has two parts. A holder of the KB write lock removes the
+`kb-temp/` a killed writer left before it writes, and fails where it cannot. It removes its own
+`kb-temp/` before it lets the lock go, and logs a failure at Warn. Both of these sites code it:
+
+- `holdKB` (`cmd/update-format.go:91`, `if err := kbwrite.RemoveTemps(root); err != nil {`, and
+  `:97-98`, warning `"kb-temp outlived the write; the next writer removes it"`).
+- `landValues` (`internal/score/invoke.go:374` and `:381-382`, warning
+  `"kb-temp outlived the landing; the next writer removes it"`).
+
+`git grep -l 'kbwrite.RemoveTemps' -- '*.go' ':!*_test.go'` returns those two files and
+`internal/build/store.go`.
+
+**The build's site stays.** `removeTemps` (`internal/build/store.go:138-142`) takes the KB write
+lock itself around each removal. A build's own writes take no KB write lock (ARCHITECTURE §8
+Locks, `PROJECT_DOCS/ARCHITECTURE/8-ledger-state-store-and-monitoring/locks.md`, "A build's own
+writes, its rebuilds of the derived views included, take no KB write lock"). So a build holds no
+lock across its writes to pass to the helper.
+
+**What changes.**
+
+1. **The helper.** In `internal/write/lock.go`, beside `LockKB`, add
+   `func ClearTemps(kbRoot string, lg log.Logger) (done func(), err error)`. The caller holds the
+   KB write lock.
+   - It removes the leftover through `kbwrite.RemoveTemps`. Where that fails, it returns an error
+     that wraps the removal's error and says that the `kb-temp` a killed writer left could not be
+     removed. This is the review's weak-message fix: today the raw OS error reaches each value's
+     failure.
+   - `done` removes the writer's own `kb-temp`, and logs a failure once, at Warn:
+     `"kb-temp outlived the write; the next writer removes it"`, with `kb-root` and `error`.
+   - `internal/write` imports neither `kbase/internal/kbwrite` nor `kbase/internal/log` in
+     `lock.go` today. `internal/write/ops.go` imports `log`. `kbwrite` imports no kbase package but
+     `atomicfile`, `kb` and `result` (ARCHITECTURE `11-package-map/dependency-rules.md`), so the new
+     import makes no cycle.
+2. **`holdKB`.** Replace its two `RemoveTemps` blocks with `write.ClearTemps`. Where the clear fails,
+   release the lock and return the error, as today. The returned release calls `done`, then
+   unlocks. Keep its doc comment true.
+3. **`landValues`.** Replace its two `RemoveTemps` blocks with `write.ClearTemps`. Where the clear
+   fails, fail every batched value with the returned error and issue no batch, as today. Call
+   `done` after `landBatch`, with the lock still held. The function's doc comment stays true.
+4. Drop the `kbwrite` import from each file that no longer uses it.
+
+**Tests that pin the behaviour.** They stand unchanged and must pass:
+
+- `TestLandValuesClearsAKilledWritersTemps` and `TestLandValuesThatIssueNoBatchLeaveTheTemps`
+  (`internal/score/invoke_test.go:638`, `:664`)
+- `TestAWriteClearsKBTemp` (`cmd/write_commit_test.go:147`), `holdKB`'s clearing
+- `TestScoreThatLandsNothingLeavesTheKBAsItFoundIt` (`cmd/score_test.go:427`)
+
+**New test**, in `internal/score/invoke_test.go`, beside the `TestLandValues…` tests.
+
+- **The setup.** An `invokeKB`, with `invokeValues()` judged through `judgedNow`. Inside
+  `kb-root/.index/kb-temp/` (`kb.TempDir`), stand a subdirectory that holds a file and has its
+  write permission removed, so that `kbwrite.RemoveTemps` fails. `kb-temp/` itself stays
+  writable, so a batch could still make its temporaries there. Restore the mode in `t.Cleanup`.
+  Where `os.Geteuid() == 0`, call `t.Skip`, since root ignores the mode.
+- **The call.** `landValues(openOnDisk, root, values, log.Discard())`.
+- **The assertions.** Every value fails, each error satisfying `errors.Is(err, fs.ErrPermission)`.
+  The bytes of `kb.GraphNodesFile` and `kb.GraphEdgesFile` are unchanged.
+- **What it protects:** a stated invariant no test exercises. The invariant is ARCHITECTURE §2 I13
+  ("by a scoring run's landing only where it issues a batch, before the batch (the leftover of a
+  killed run)") and `landValues`' comment ("failing every batched value where it cannot"). No test
+  reaches the failure branch. `git grep -n 'Chmod' -- internal/score/invoke_test.go` returns one
+  test, `TestInvokeFailsAnItemItCannotLand` (`:1039`). It makes `.index/` unwritable with no
+  leftover standing, so the clear succeeds and the batch is what fails. A landing that went ahead
+  after a failed clear would change the records, so the new test tells the clear before the batch
+  from the one after.
+
+**Done when** `just edit-gate`, `just test` and then `just test-integration` pass. In addition,
+`git grep -n 'kbwrite.RemoveTemps' -- cmd/update-format.go internal/score/invoke.go` must return
+nothing.
+
+### P13 Correct the comments that still describe the start rebuild (R4)
+
+**Lifetime:** shipped. **Rating:** mechanical. **Executor:** `devpro:go-coder`.
+**Precondition:** P12 has landed (shared build, shared test file).
+
+**Scope:** `internal/build/store.go` and `internal/score/invoke_test.go`. Comments and test
+failure messages only.
+
+1. `internal/build/store.go:98-99`, in `runningRefusal`'s comment.
+
+   As it stands:
+
+   ```text
+   A holder that has not written it has not yet waited out the KB's writers, so a writer may go ahead.
+   ```
+
+   Becomes:
+
+   ```text
+   A build that has not written it has not yet waited out the KB's writers, and a scoring run writes the KB only under the KB write lock, so a writer may go ahead.
+   ```
+
+   Rewrap the comment to 79 columns, the width of the file's comments.
+2. `internal/score/invoke_test.go`, `TestLandValuesFailsAGoneItemAndLandsTheRest`:
+   - `:567`: `"errors %v, want one per value and the refused one failed"` becomes
+     `"errors %v, want one per value and the gone one failed"`.
+   - `:571`: `"value %d failed (%v), want it landed beside the refused one"` becomes
+     `"value %d failed (%v), want it landed beside the gone one"`.
+
+**Done when** `just edit-gate` passes and this search returns nothing:
+
+```
+git grep -n -e 'the refused one' -e 'A holder that has not written' -- internal/score/invoke_test.go internal/build/store.go
+```
+
+### P14 Stop listing the callers of `index.Refresh` in the sheet leaf (R4)
+
+**Lifetime:** persistent. **Rating:** mechanical. **Executor:** `devpro:prompt-engineer`.
+
+**Scope:** `PROJECT_DOCS/ARCHITECTURE/6-kb-model-and-maintenance/sheet.md`.
+
+The list claims to name every caller of `index.Refresh` but misses three of them:
+
+- the build's seed step, `internal/build/seed.go:57`, `written, err := w.refresh(src)`;
+- the build's validation gate, `internal/build/rows.go:365`, the same call, under `"p3a.gate"`;
+- the claim-graph gate, `internal/claimgraph/gate.go:15`, `written, err := index.Refresh(src, lg)`.
+
+`init` calls `index.RefreshReporting` (`cmd/init.go:163`), which `index.Refresh` wraps
+(`internal/index/refresh.go:77`). Name the functions, not their callers.
+
+Lines 35–36.
+
+As it stands:
+
+```text
+Every rebuild of the derived views (`index.UpdateFormat`, every caller of `index.Refresh`: `init`, the build's `phase-3a`; and a write batch's `index.PlanDerivation`) reaches the
+```
+
+Becomes:
+
+```text
+Every rebuild of the derived views (`index.UpdateFormat`; `index.RefreshReporting`, and `index.Refresh`, which wraps it, whoever calls them; and a write batch's `index.PlanDerivation`) reaches the
+```
+
+**Done when** `just check-links` passes and this search returns nothing:
+
+```
+git grep -n 'every caller of' -- PROJECT_DOCS/ARCHITECTURE/6-kb-model-and-maintenance/sheet.md
+```
+
+### P15 Test the landing's re-issue after a refusal naming its entry (R5)
+
+**Lifetime:** persistent. **Rating:** expert. **Executor:** `devpro:go-coder`.
+**Precondition:** the rows of P7–P14 are `landed`. This item's closing commit lands
+the plan (Order, above).
+
+**Scope:** `internal/score/invoke_test.go`. Nothing else. A change to non-test code is a stop.
+
+**The gap.** `landBatch` (`internal/score/invoke.go`) has a `result.Refused` branch. Where the
+refusal names entries, that branch fails those values with `valueError(details)` and issues the
+rest again. No test reaches it:
+
+- `git grep -n 'refusedEntries\|valueError' -- '*_test.go'` returns nothing.
+- The one refusal test, `TestLandValuesReissuesEachValueARefusalNamingNoEntryCovers`, reaches the
+  branch for a refusal that names no entry.
+
+**New test**, beside it.
+
+- **The setup.**
+  - The reopened KB is an unchanged `invokeKB`, passed as `open` in the way that test passes
+    `reopened`.
+  - The written KB, `root`, is another `invokeKB` with the `supports` edge `clm-aaaaaa → clm-bbbbbb`
+    removed from its edges file. It is rewritten with `kb.EncodeEdges` in the way `unloadableKB`
+    rewrites it. That leaves the KB loadable, and its `edit-edge` entry names an edge that the
+    records lack.
+  - The values are `invokeValues()`, judged against the reopened KB.
+- **The assertions.**
+  - The two claim values land, with rigor 0.85 and 0.7 read through `rigorAt`.
+  - The edge value fails with a non-nil error.
+  - The written KB's edges file still lacks the edge.
+- **What it protects:** a stated invariant no test exercises. SPEC
+  `PROJECT_DOCS/SPEC/8-maintenance-subcommands/score/writing-the-results.md` states it: "An entry
+  the batch refuses is that item's `failed`, and the run repeats the batch without it".
+- **Where the batch refuses naming no entry** for this setup, stop and report the refusal it
+  returns. Do not choose another setup. Write ops assign an entry index to an op's refusal
+  (`internal/write/records.go:253`, `items[i].Entry = index`), so a refusal that names no entry
+  here is a finding.
+
+**Done when** `just edit-gate` and `just test` pass. The session then runs `just checkpoint`
+before the closing commit, as **P15's closing commit lands the plan** (above) states.
