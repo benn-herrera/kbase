@@ -103,31 +103,30 @@ the ids and the weights are stated once, in
 [RIGOR_AND_BEARING_SCORING_SCHEME.md](../PROJECT_DOCS/SPEC/scoring/rigor-and-bearing/entry-point.md); the ledger is where a
 value can be checked against its charges.
 
-Every attempt is recorded under `<state-dir>/score/<run>/`: `run.yaml` names the run, the set it walks
-(one pass, or `all`), what answered (`backend`: `provider`), the model and the digest
-of the ask its judgements answer; `ledger.jsonl` holds a line per attempt with its own item's pass, the
-faults it recorded, the reply where it parsed, the
-value it prices to, the model and the prompt's digest. `--resume` continues the repository's most
-recent score run with the scope its `run.yaml` records, without re-asking what it already landed, and
-takes no scope argument beside it; it is refused where that run finished or a build has started since,
-and a fresh `score` then asks only what is dirty. A value lands only against the text it was asked
-about: one whose item was edited after its call was composed lands nothing and a resume asks it again,
-and one whose node or edge has left the KB is `skipped`. Because a
-value is a projection of the line's ids, a resume **re-prices** a run when the table has moved since:
-it lands the values that moved through the same write path and records them in `repriced.yaml`, with
-no model asked. A resume under a changed ask — a run older than kbase's current instructions —
-continues under the current ask: the header keeps the digest the run began under, and nothing refuses
-and nothing asks you to choose. The result carries the `resume` call whenever an item failed or was
-not reached. A failed run lists what failed under `failures` — an item and the reason its ledger
-line recorded, or a refresh's own error — and a cancelled one names the item it stopped before. The
-reason names what ended the item's call: `provider-refused` where the endpoint answered with a status
-that is not success, its status and its own words beside it, and `transport-failure` where the
-connection, the name, the certificate or the stream failed and no answer was had.
+Every attempt is recorded under `<state-dir>/score/<run>/`: `run.yaml` names the run, the set it
+walks (one pass, or `all`), what answered (`backend`: `provider`), the model and the digest of the
+ask its judgements answer; `ledger.jsonl` holds a line per attempt with its own item's pass, the
+faults it recorded, the reply where it parsed, the value it prices to, the model and the prompt's
+digest. `--resume` continues the repository's most recent score run with the scope its `run.yaml`
+records, without re-asking what it already landed, and takes no scope argument beside it; it is
+refused where that run finished or a build has started since, and a fresh `score` then asks only
+what is dirty. A value lands only against the text it was asked about: one whose item was edited
+after its call was composed lands nothing and a resume asks it again, and one whose node or edge has
+left the KB is `skipped`. Because a value is a projection of the line's ids, a resume **re-prices**
+a run when the table has moved since: it lands the values that moved through the same write path and
+records them in `repriced.yaml`, with no model asked. A resume under a changed ask — a run older
+than kbase's current instructions — continues under the current ask: the header keeps the digest the
+run began under, and nothing refuses and nothing asks you to choose. The result carries the `resume`
+call whenever an item failed or was not reached. A failed run lists what failed under `failures` —
+an item and the reason its ledger line recorded — and a cancelled one names the item it stopped
+before. The reason names what ended the item's call: `provider-refused` where the endpoint answered
+with a status that is not success, its status and its own words beside it, and `transport-failure`
+where the connection, the name, the certificate or the stream failed and no answer was had.
 `--dry-run` lists under `ask` what a run would ask and under `skip` the dirty manually scored values
-it would skip; it asks nothing, resolves no role and writes no KB. A run refreshes the derived files
-once at its start, holding the KB write lock; the derivation follows the landing, so the derived
-files are current whenever the run exits. A KB in an older format is refused, dry run or not
-(`check: index`, remedy `kbase update-format`).
+it would skip; it asks nothing, resolves no role and writes no KB. A run writes the KB only where
+values land. Each landing is one write batch, which rebuilds the derived files. A run that lands
+nothing leaves the KB as it found it, a stale summary page included, which `kbase verify` reports. A
+KB in an older format is refused, dry run or not (`check: index`, remedy `kbase update-format`).
 
 `--scoring-model` names the model for one run: a `<provider>/<model>` reference, which supplies the
 role where `models.scoring` names none and overrides it where it does. Every ask is one chat call
@@ -143,13 +142,14 @@ A run asks a model for minutes: at a terminal `kbase score` blocks until the wal
 the run's identity, `kbase wait` reporting the outcome. `--ask-concurrency` and `--timeout` (one
 item's call, default 30 s) bound the asks.
 
-**Locks.** A write batch and `update-format` hold the KB write lock for the whole run. A writer
-that cannot take it within 30 s gets `retry`. While a build or a score run holds the operation
-lock, these are refused at once (`check: lock`). A build waits out a write in progress for up to
-30 s. `kbase score` takes the write lock only around its one landing, never across the run. A
-resume restores every path under `kb-root/` to the last boundary, so edits made while a build is
-interrupted are lost unless carried in git. `verify`, `export-latex` and the queries take no lock.
-Locks are advisory and Unix only.
+**Locks.** A write batch and `update-format` hold the KB write lock for the whole run. A writer that
+cannot take it within 30 s gets `retry`. While a build or a score run holds the operation lock,
+these are refused at once (`check: lock`). A build waits out a write in progress for up to 30 s.
+`kbase score` takes the write lock only around each landing of values, never across the run. On
+`--resume`, it lands the stopped run's results and any re-priced values before the walk, then the
+walk's own. A resume restores every path under `kb-root/` to the last boundary, so edits made while
+a build is interrupted are lost unless carried in git. `verify`, `export-latex` and the queries take
+no lock. Locks are advisory and Unix only.
 
 **Demoted edges.** When the build breaks a dependency cycle, it cuts one edge of the cycle and
 records it as a `demoted` edge that keeps the edge it replaced whole, relation and bearing
