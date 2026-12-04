@@ -13,10 +13,6 @@
 # excludes. The reset runs on the fixture, and the fixture is refused if it is
 # this repository.
 #
-# Inputs (environment): FIXTURE_DIR, the fixture repository, absolute or
-# relative to INVOCATION_DIR; INVOCATION_DIR, the directory the recipe was
-# invoked from; JUST, the just executable; DEVPRO_DIR, the sibling devpro
-# clone; BIN_DIR, the build output directory, relative to the repository root.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
@@ -24,8 +20,7 @@ cd "${script_dir}/../.." || exit 1
 
 : "${FIXTURE_DIR:?FIXTURE_DIR is not set: the fixture repository to reset}"
 : "${INVOCATION_DIR:?INVOCATION_DIR is not set: the directory the recipe was invoked from}"
-: "${JUST:?JUST is not set: the just executable}"
-: "${DEVPRO_DIR:?DEVPRO_DIR is not set: the sibling devpro clone}"
+: "${DEVPRO:?DEVPRO is not set: the path to the devpro executable or wrapper}"
 : "${BIN_DIR:?BIN_DIR is not set: the build output directory holding kbase}"
 
 if [[ ! -f "${DEVPRO_DIR}/justfile" ]]; then
@@ -75,19 +70,10 @@ if grep -q '^state: "running"' <<< "${status}"; then
     printf 'error: a kbase build is running over %s — cancel it (kbase cancel) or wait.\n' "${dir}" >&2
     exit 1
 fi
-scratch_claude="$("${JUST}" --justfile "${DEVPRO_DIR}/justfile" _harness-value claude project-temp-dir)"
-scratch_opencode="$("${JUST}" --justfile "${DEVPRO_DIR}/justfile" _harness-value opencode project-temp-dir)"
-for pair in "claude:${scratch_claude}" "opencode:${scratch_opencode}"; do
-    if [[ -z "${pair#*:}" || "${pair#*:}" == . || "${pair#*:}" == *..* ]]; then
-        printf 'error: _harness-value %s project-temp-dir returned "%s" — refusing, the reset would remove it from the fixture.\n' "${pair%%:*}" "${pair#*:}" >&2
-        exit 1
-    fi
-done
-printf 'staging %s: resetting to `cleared` — discards every commit above it (the installed agent set, the build ledger), uncommitted changes, kb-root/, %s/ and %s/ — then reinstalling the current agent set for both harnesses and copying the build of this tree to .kbase/kbase and tools/harness.sh to .kbase/harness.sh.\n' "${dir}" "${scratch_claude}" "${scratch_opencode}" >&2
 git -C "${dir}" reset --hard cleared > /dev/null
-rm -rf "${dir}/${scratch_claude}" "${dir}/${scratch_opencode}" "${dir}/kb-root"
-"${JUST}" --justfile "${DEVPRO_DIR}/justfile" install-with-kb "${dir}" --harness=claude
-"${JUST}" --justfile "${DEVPRO_DIR}/justfile" install-with-kb "${dir}" --harness=opencode --model-tier-map=default
+rm -rf "${dir}"/{.devpro-temp,kb-root}
+mkdir -p "${dir}"/{.opencode,.claude,.devpro-temp}
+"${DEVPRO}" install "${dir}" --components=kbase
 # Removing before copying keeps a symlinked copy's target untouched; the copy
 # is the fixture's own, so a rebuild of bin/kbase leaves a running build alone.
 mkdir -p "$(dirname "${fixture_kbase}")"

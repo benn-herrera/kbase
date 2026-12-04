@@ -164,9 +164,11 @@ edit-gate: fmt-check
     @tools/scripts/check-hermetic.sh
     @tools/scripts/check-just-docs.sh
 
+INSTALLED_DEVPRO := ".opencode/plugins/devpro/tools/devpro.sh"
+
 [doc("check every relative link and #anchor in PROJECT_DOCS, docs and top-level *.md, and that each diced tree's documents are linked from their parent and reachable.")]
 check-links:
-	@.opencode/plugins/devpro/tools/devpro.sh check-links *.md PROJECT_DOCS
+	@"{{INSTALLED_DEVPRO}}" check-links *.md PROJECT_DOCS
 
 # this project is developed in tandem with devpro
 DEVPRO_DIR := "../devpro"
@@ -211,12 +213,12 @@ prep-test-integration-arxiv ids=ARXIV_IDS:
 
 [doc("NEEDS git and the devpro clone; DESTRUCTIVE to dir: reset fixture repository dir to its `cleared` tag, install the agent set, copy bin/kbase and tools/harness.sh into .kbase/, move the `staged` tag")]
 prep-test-integration-fixture dir: build
-    @BIN_DIR="{{BIN_DIR}}" FIXTURE_DIR="{{dir}}" INVOCATION_DIR="{{invocation_directory()}}" JUST="{{just_executable()}}" DEVPRO_DIR="{{DEVPRO_DIR}}" tools/scripts/prep-test-integration-fixture.sh
+    @BIN_DIR="{{BIN_DIR}}" FIXTURE_DIR="{{dir}}" INVOCATION_DIR="{{invocation_directory()}}" DEVPRO="{{INSTALLED_DEVPRO}}" tools/scripts/prep-test-integration-fixture.sh
 
 [doc("NEEDS git and the devpro clone (excluded from test-integration): prep-test-integration-fixture over scratch fixture repositories this recipe creates, checking that it stages, re-stages and refuses")]
 test-integration-stage-fixture: build
     @mkdir -p "{{STAGE_FIXTURE_OUT_DIR}}"
-    @BIN_DIR="{{BIN_DIR}}" DEVPRO_DIR="{{DEVPRO_DIR}}" JUST="{{just_executable()}}" STAGE_FIXTURE_OUT_DIR="{{STAGE_FIXTURE_OUT_DIR}}" tools/scripts/test-integration-stage-fixture.sh 2>&1 | tee "{{STAGE_FIXTURE_OUT_DIR}}/log.txt"
+    @BIN_DIR="{{BIN_DIR}}" DEVPRO="{{INSTALLED_DEVPRO}}" STAGE_FIXTURE_OUT_DIR="{{STAGE_FIXTURE_OUT_DIR}}" tools/scripts/test-integration-stage-fixture.sh 2>&1 | tee "{{STAGE_FIXTURE_OUT_DIR}}/log.txt"
 
 [doc("NEEDS pandoc and python3 (excluded from test-integration): ./bin/kbase build --no-inference over each BUILD_ARXIV_IDS paper in a fresh fixture repository; fetches the papers first if absent")]
 test-integration-build-arxiv: (prep-test-integration-arxiv BUILD_ARXIV_IDS) build

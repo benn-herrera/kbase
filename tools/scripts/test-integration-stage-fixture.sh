@@ -28,16 +28,13 @@
 # staging tool, not by this test. XDG_STATE_HOME is exported under the output
 # directory instead, so nothing reaches the user's real state store.
 #
-# Inputs (environment): BIN_DIR; DEVPRO_DIR, the sibling devpro clone; JUST,
-# the just executable; STAGE_FIXTURE_OUT_DIR, the evidence directory.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 cd "${script_dir}/../.." || exit 1
 
 : "${BIN_DIR:?BIN_DIR is not set: the build output directory}"
-: "${DEVPRO_DIR:?DEVPRO_DIR is not set: the sibling devpro clone}"
-: "${JUST:?JUST is not set: the just executable}"
+: "${DEVPRO:?DEVPRO is not set: path to devpro executable or wrapper}"
 : "${STAGE_FIXTURE_OUT_DIR:?STAGE_FIXTURE_OUT_DIR is not set: the evidence directory}"
 
 root="$(pwd -P)"
@@ -82,7 +79,7 @@ function make_fixture() {
 # run_leg <NN-leg> <fixture>: one run of the staging script; leaves legs/<NN-leg>.{out,log,exit}.
 function run_leg() {
   local stem="${legs}/${1}" rc=0
-  BIN_DIR="${BIN_DIR}" JUST="${JUST}" DEVPRO_DIR="${DEVPRO_DIR}" FIXTURE_DIR="${2}" INVOCATION_DIR="${out}" \
+  BIN_DIR="${BIN_DIR}" DEVPRO="${DEVPRO}" FIXTURE_DIR="${2}" INVOCATION_DIR="${out}" \
     "${prep}" > "${stem}.out" 2> "${stem}.log" || rc=$?
   printf '%s\n' "${rc}" > "${stem}.exit"
 }
@@ -170,7 +167,7 @@ check "${leg}" harness-is-copy "${ignoring}/.kbase/harness.sh" harness_is_copy "
 check "${leg}" sentinel-untouched "${out}/sentinel" file_is "${out}/sentinel" sentinel
 
 OUT_DIR="${out}" RECIPE=test-integration-stage-fixture \
-  INVOCATION="scratch fixtures under ${out}/fixtures/ (git init, core.excludesFile an empty file, one commit, tag cleared)\nper leg: BIN_DIR=${BIN_DIR} JUST=${JUST} DEVPRO_DIR=${DEVPRO_DIR} FIXTURE_DIR=<fixture> INVOCATION_DIR=${out} tools/scripts/prep-test-integration-fixture.sh" \
+  INVOCATION="scratch fixtures under ${out}/fixtures/ (git init, core.excludesFile an empty file, one commit, tag cleared)\nper leg: BIN_DIR=${BIN_DIR} DEVPRO=${DEVPRO} FIXTURE_DIR=<fixture> INVOCATION_DIR=${out} tools/scripts/prep-test-integration-fixture.sh" \
   tools/scripts/write-evidence.sh
 
 if [[ "${status}" -ne 0 ]]; then
