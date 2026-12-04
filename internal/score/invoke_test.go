@@ -565,11 +565,11 @@ func TestLandValuesFailsAGoneItemAndLandsTheRest(t *testing.T) {
 	}
 	errs := landValues(openOnDisk, root, values, log.Discard())
 	if len(errs) != len(values) || errs[1] == nil {
-		t.Fatalf("errors %v, want one per value and the refused one failed", errs)
+		t.Fatalf("errors %v, want one per value and the gone one failed", errs)
 	}
 	for i, err := range errs {
 		if i != 1 && err != nil {
-			t.Errorf("value %d failed (%v), want it landed beside the refused one", i, err)
+			t.Errorf("value %d failed (%v), want it landed beside the gone one", i, err)
 		}
 	}
 	if a, b := rigorAt(t, root, "clm-aaaaaa"), rigorAt(t, root, "clm-bbbbbb"); a != 0.85 || b != 0.7 {

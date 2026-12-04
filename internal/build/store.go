@@ -95,10 +95,11 @@ func RunningOperation(kbRoot string) ([]result.Item, error) {
 
 // runningRefusal is the refusal naming the operation lock's holder; nil where
 // the holder has removed the lock on its way out, or has taken it and not yet
-// written its state directory. A holder that has not written it has not yet
-// waited out the KB's writers, so a writer may go ahead. The holder's record
-// in that store says which verb holds the lock and which process; one taken
-// and not yet recorded is a run starting.
+// written its state directory. A build that has not written it has not yet
+// waited out the KB's writers, and a scoring run writes the KB only under
+// the KB write lock, so a writer may go ahead. The holder's record in that
+// store says which verb holds the lock and which process; one taken and not
+// yet recorded is a run starting.
 func runningRefusal(path string) ([]result.Item, error) {
 	dir, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) || err == nil && len(dir) == 0 {
