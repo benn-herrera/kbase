@@ -38,6 +38,16 @@ Test for whether lockstep schedule for the ask queue, beside the continuous one 
 - Worth it only if measured faster on local inference; a group's first ask still goes alone to warm
   the prefix cache.
 
+## Maintenance subcommands
+
+### `verify` checks soundness only
+
+`verify` conflates two jobs: checking that the KB is coherent, correct and uncorrupted, and checking
+that a generated summary page is up to date (`register-freshness`, SPEC §8 `verify.md`). A stale
+generated page is not a fault in the KB. `register-freshness` leaves `verify`, so `verify` reports
+soundness faults alone; a stale summary page is repaired by the next write batch or an explicit
+regeneration. The build's gate stage runs the same check and changes with it.
+
 ## Distribution
 
 ### A `winget` distribution for Windows
