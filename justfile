@@ -170,10 +170,14 @@ INSTALLED_DEVPRO := ".opencode/plugins/devpro/tools/devpro.sh"
 check-links:
 	@"{{INSTALLED_DEVPRO}}" check-links *.md PROJECT_DOCS docs
 
-# this project is developed in tandem with devpro
-DEVPRO_DIR := "../devpro"
-[doc("NEEDS the depro clone (DEVPRO_DIR): install its agent set into this repository for both harnesses, claude and opencode")]
+[doc("standard plugins/skill/agents installation (see dev-agents)")]
 agents:
+  devpro install .
+
+# this project is developed in tandem with devpro. recipe for easy installation of unreleased changes
+DEVPRO_DIR := "../devpro"
+[doc("NEEDS the depro clone (DEVPRO_DIR): installs pre-release version of plugins/skills/agents")]
+dev-agents:
   PYTHONPATH="{{DEVPRO_DIR}}" python3 -m devpro install .
 
 [doc("bumps devpro __version__ string in __init__.py - M)ajor, m)inor, or p)atch")]
