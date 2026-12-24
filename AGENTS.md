@@ -1,6 +1,6 @@
 # AGENTS – KBase
 
- <!-- vvv-devpro 0.19.0 do not edit at or between marker lines. devpro-vvv -->
+ <!-- vvv-devpro 0.22.0 do not edit at or between marker lines. devpro-vvv -->
 
 ## Scratch space
 **INVARIANT**: `/tmp` and other system-wide scratch locations are off limits. All scratch —
@@ -118,12 +118,6 @@ changes cannot be seen at its source or corrected there.
   can earn its place while the block outweighs what it documents. The test is who reads it and when
   — a note the next editor of this file needs stays; one answering "why was this done" belongs in
   the commit, where whoever asks that already looks.
-- **Create or change files only with the edit and write tools** — never
-  `sed -i`, `perl -i`, a one-off script, a heredoc, or a redirect: a scripted edit hits every match,
-  not the one site meant, and shows no diff. Moving or copying a file as it stands is neither.
-  Specific exemptions:
-  - Writes to scratch space `.devpro-temp/`
-  - File-writing tools — formatter, renderer, build
 - **The shell tool carries the operator's interactive aliases.** Its shell is non-interactive, yet
   an alias like `rm -i` still fires there and blocks on a prompt nobody answers. Tool commands and
   dispatched instructions run every command through `command` — `command rm`, `command cp`,
